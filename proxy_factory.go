@@ -12,9 +12,7 @@ import (
 	"github.com/luraproject/lura/v3/proxy"
 )
 
-func internalNewProxyFactory(logger logging.Logger, backendFactory proxy.BackendFactory,
-	metricCollector *metrics.Metrics,
-) proxy.Factory {
+func internalNewProxyFactory(logger logging.Logger, backendFactory proxy.BackendFactory, _ *metrics.Metrics) proxy.Factory {
 	proxyFactory := proxy.NewDefaultFactory(backendFactory, logger)
 	proxyFactory = proxy.NewShadowFactory(proxyFactory)
 	proxyFactory = jsonschema.ProxyFactory(logger, proxyFactory)

@@ -8,6 +8,7 @@ require (
 	github.com/krakend/bloomfilter/v3 v3.0.0
 	github.com/krakend/krakend-amqp/v3 v3.0.0
 	github.com/krakend/krakend-audit/v2 v2.0.0
+	github.com/krakend/krakend-basicauth v1.0.0
 	github.com/krakend/krakend-botdetector/v3 v3.0.0
 	github.com/krakend/krakend-cel/v3 v3.0.1
 	github.com/krakend/krakend-circuitbreaker/v4 v4.0.0

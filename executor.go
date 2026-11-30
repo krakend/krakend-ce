@@ -15,6 +15,7 @@ import (
 	krakendbf "github.com/krakend/bloomfilter/v3/krakend"
 	asyncamqp "github.com/krakend/krakend-amqp/v3/async"
 	audit "github.com/krakend/krakend-audit/v2"
+	basicauth "github.com/krakend/krakend-basicauth/gin"
 	cel "github.com/krakend/krakend-cel/v3"
 	cmd "github.com/krakend/krakend-cobra/v3"
 	cors "github.com/krakend/krakend-cors/v3/gin"
@@ -178,6 +179,9 @@ func (e *ExecutorBuilder) NewCmdExecutor(ctx context.Context) cmd.Executor {
 		agentPing := make(chan string, len(cfg.AsyncAgents))
 
 		handlerF := e.HandlerFactory.NewHandlerFactory(logger, metricCollector, tokenRejecterFactory)
+		// basic auth needs the service config, which the HandlerFactory interface does not
+		// receive, so it wraps the stack here, outside every other endpoint middleware
+		handlerF = basicauth.NewHandlerFactory(cfg, logger, handlerF)
 		handlerF = otelgin.New(handlerF)
 
 		runServerChain := serverhttp.RunServerWithLoggerFactory(logger)

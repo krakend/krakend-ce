@@ -30,6 +30,11 @@
             "(Pingdom.com_bot_version_).*",
             "(facebookexternalhit)/.*"
         ]
+      },
+      "auth/basic": {
+        "users": {
+          "user1": "$2y$05$EGKEuEwIqnOfS8tZrLvdBeMZ/xjyDyuviNwTQr8BGzcRL5gxP8zmG"
+        }
       }
     },
     "endpoints": [
@@ -527,6 +532,49 @@
                     "url_pattern": "/redirect/?status={code}"
                 }
             ]
+        },
+        {
+            "endpoint": "/basicauth/global",
+            "backend": [
+                {
+                    "host": [ "http://127.0.0.1:8080" ],
+                    "url_pattern": "/__debug/",
+                    "deny": ["message"]
+                }
+            ],
+            "extra_config": {
+                "proxy": {
+                    "static": {
+                        "strategy": "always",
+                        "data": { "auth": "ok" }
+                    }
+                },
+                "auth/basic": {}
+            }
+        },
+        {
+            "endpoint": "/basicauth/realm",
+            "backend": [
+                {
+                    "host": [ "http://127.0.0.1:8080" ],
+                    "url_pattern": "/__debug/",
+                    "deny": ["message"]
+                }
+            ],
+            "extra_config": {
+                "proxy": {
+                    "static": {
+                        "strategy": "always",
+                        "data": { "auth": "ok" }
+                    }
+                },
+                "auth/basic": {
+                    "users": {
+                        "user2": "$2y$05$EGKEuEwIqnOfS8tZrLvdBeMZ/xjyDyuviNwTQr8BGzcRL5gxP8zmG"
+                    },
+                    "realm": "KrakenD"
+                }
+            }
         },
         {
             "endpoint": "/private/custom",

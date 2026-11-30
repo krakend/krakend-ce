@@ -32,7 +32,6 @@ import (
 // - lua
 // - rate-limit
 // - circuit breaker
-// - metrics collector
 func NewBackendFactory(logger logging.Logger, metricCollector *metrics.Metrics) proxy.BackendFactory {
 	return NewBackendFactoryWithContext(context.Background(), logger, metricCollector)
 }
@@ -54,7 +53,6 @@ func internalNewBackendFactory(
 	ctx context.Context,
 	requestExecutorFactory func(*config.Backend) client.HTTPRequestExecutor,
 	logger logging.Logger,
-	metricCollector *metrics.Metrics,
 ) proxy.BackendFactory {
 	backendFactory := martian.NewConfiguredBackendFactory(logger, requestExecutorFactory)
 	bf := pubsub.NewBackendFactory(ctx, logger, backendFactory)
@@ -65,7 +63,6 @@ func internalNewBackendFactory(
 	backendFactory = lua.BackendFactory(logger, backendFactory)
 	backendFactory = ratelimit.BackendFactory(logger, backendFactory)
 	backendFactory = cb.BackendFactory(backendFactory, logger)
-	backendFactory = metricCollector.BackendFactory("backend", backendFactory)
 	backendFactory = otellura.BackendFactory(backendFactory)
 	return func(remote *config.Backend) proxy.Proxy {
 		logger.Debug(fmt.Sprintf("[BACKEND: %s %s -> %s %s] Building the backend pipe",
@@ -76,9 +73,9 @@ func internalNewBackendFactory(
 }
 
 // NewBackendFactoryWithContext creates a BackendFactory by stacking all the available middlewares and injecting the received context
-func NewBackendFactoryWithContext(ctx context.Context, logger logging.Logger, metricCollector *metrics.Metrics) proxy.BackendFactory {
+func NewBackendFactoryWithContext(ctx context.Context, logger logging.Logger, _ *metrics.Metrics) proxy.BackendFactory {
 	requestExecutorFactory := newRequestExecutorFactory()
-	return internalNewBackendFactory(ctx, requestExecutorFactory, logger, metricCollector)
+	return internalNewBackendFactory(ctx, requestExecutorFactory, logger)
 }
 
 type backendFactory struct{}

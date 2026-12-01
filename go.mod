@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-contrib/uuid v1.2.0
-	github.com/krakend/bloomfilter/v3 v3.0.0
+	github.com/krakend/bloomfilter/v3 v3.1.0
 	github.com/krakend/krakend-amqp/v3 v3.0.0
 	github.com/krakend/krakend-audit/v2 v2.0.0
 	github.com/krakend/krakend-botdetector/v3 v3.0.0

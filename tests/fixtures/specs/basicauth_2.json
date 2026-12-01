@@ -1,0 +1,18 @@
+{
+	"in": {
+		"method": "GET",
+		"url": "http://localhost:8080/basicauth/global",
+		"header": {
+			"Authorization": "Basic dXNlcjE6eW91clBhc3N3b3Jk"
+		}
+	},
+	"out": {
+		"status_code": 200,
+		"body": {
+			"auth": "ok"
+		},
+		"header": {
+			"WWW-Authenticate": [""]
+		}
+	}
+}

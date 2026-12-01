@@ -317,6 +317,8 @@ github.com/krakend/krakend-amqp/v3 v3.0.0 h1:pOGuqFFfzBR87KQF75oDhlqRXMDMskBAitW
 github.com/krakend/krakend-amqp/v3 v3.0.0/go.mod h1:gOJcSHs/9b2HCER+nPIquXmmK/M8Ymc+HT7kNgQqJEc=
 github.com/krakend/krakend-audit/v2 v2.0.0 h1:g3uP0gUmz0vrhT9aYTIpJ4x5ksocEVZazoQ5jEjYqDk=
 github.com/krakend/krakend-audit/v2 v2.0.0/go.mod h1:QZ41B9JqLTB2CZJ55LfKjF9mDvvJAcv7Eo2EIqaXFa8=
+github.com/krakend/krakend-basicauth v1.0.1 h1:JucYCJdlfysFfGaAYp9y4kKaEvr0LTPd0yjOB0wOZB4=
+github.com/krakend/krakend-basicauth v1.0.1/go.mod h1:S75CHbJvHzcrlJ1GBRxThjt12rjaDMuUTDnf1CA5xK8=
 github.com/krakend/krakend-botdetector/v3 v3.0.0 h1:TeAl0+RH8eo2ZC74mwZr8s7TqwHScr7AjtNcvyuSl4A=
 github.com/krakend/krakend-botdetector/v3 v3.0.0/go.mod h1:fhRni4hGsT7Gu6fSw+ECykjGqn+B38x9lE8Sdk+FYBA=
 github.com/krakend/krakend-cel/v3 v3.0.1 h1:3+VZsNDHNaw0YcuZ6vXgoh++zgUHZUarnNHQlTdgog0=

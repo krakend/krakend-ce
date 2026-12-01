@@ -1,0 +1,13 @@
+{
+	"in": {
+		"method": "GET",
+		"url": "http://localhost:8080/basicauth/global"
+	},
+	"out": {
+		"status_code": 401,
+		"body": "",
+		"header": {
+			"WWW-Authenticate": [""]
+		}
+	}
+}

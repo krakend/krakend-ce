@@ -1,0 +1,16 @@
+{
+	"in": {
+		"method": "GET",
+		"url": "http://localhost:8080/basicauth/realm",
+		"header": {
+			"Authorization": "Basic dXNlcjE6eW91clBhc3N3b3Jk"
+		}
+	},
+	"out": {
+		"status_code": 401,
+		"body": "",
+		"header": {
+			"WWW-Authenticate": ["Basic realm=\"KrakenD\""]
+		}
+	}
+}

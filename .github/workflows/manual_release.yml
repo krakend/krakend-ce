@@ -98,3 +98,19 @@ jobs:
         run: |
           TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .tag_name)
           gh release upload "$TAG" *.tar.gz *.asc *.deb *.rpm checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
+  publish:
+    name: Publish to the package repos (repo-publisher)
+    needs: upload
+    uses: ./.github/workflows/release-publish.yml
+    with:
+      # Repo variable REPO_BUCKET (repo.krakend.io)
+      bucket: ${{ vars.REPO_BUCKET }}
+      # krakend-ce package names (the EE defaults are krakend-ee*)
+      tgz_glob: "krakend_*_generic-linux.tar.gz"
+      rpm_glob: "krakend-[0-9]*.x86_64.rpm"
+      deb_glob: "krakend_*_amd64.deb"
+    secrets:
+      PGP_SIGNING_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      REPO_PUBLISHER_DEPLOY_KEY: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}

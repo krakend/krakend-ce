@@ -1,0 +1,181 @@
+# Based on repo-publisher's release-publish.example.yml, adapted for this repo:
+# - repo-publisher is checked out from krakend/repo-publisher at a fixed commit (REPO_PUBLISHER_REF) with a
+#   read-only deploy key, and built from that checkout (this repo's root Dockerfile is KrakenD's);
+# - the default region is us-west-2 (the bucket's).
+# Called from release.yml after the artifacts are uploaded to the GitHub release.
+# The manual rollback (apt or rpm) is in repo-rollback.yml. tgz has no rollback.
+name: release-publish
+
+on:
+  workflow_call:
+    inputs:
+      bucket:
+        type: string
+        required: true
+      tgz_glob:
+        description: Pattern for the .tar.gz files (must match exactly two, amd64 and arm64, of the same version)
+        type: string
+        default: "krakend-ee_*_generic-linux.tar.gz"
+      rpm_glob:
+        description: Pattern for the .rpm (must match exactly one)
+        type: string
+        default: "krakend-ee-[0-9]*.x86_64.rpm"
+      deb_glob:
+        description: Pattern for the .deb (must match exactly one)
+        type: string
+        default: "*_amd64.deb"
+      tgz_prefix:
+        description: Prefix of the tgz files in the bucket, without a trailing /
+        type: string
+        default: bin
+      rpm_prefix:
+        description: Prefix of the rpm repo in the bucket, without a trailing /
+        type: string
+        default: rpm
+      apt_prefix:
+        description: Prefix of the apt repo in the bucket, without a trailing /
+        type: string
+        default: apt
+    secrets:
+      PGP_SIGNING_KEY:
+        required: true
+      # Optional: the production key has no passphrase. If not passed it arrives empty (harmless).
+      GPG_PASSPHRASE:
+        required: false
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      # Read-only deploy key of krakend/repo-publisher (private), used only to check it out.
+      REPO_PUBLISHER_DEPLOY_KEY:
+        required: true
+
+# Only one publish/rollback at a time on the bucket (shared with repo-rollback); those in
+# progress are not cancelled.
+concurrency:
+  group: repo-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # repo-publisher commit to build (pinned for reproducible runs). Keep in sync with repo-rollback.yml.
+  REPO_PUBLISHER_REF: e8de50906d6466380d13afd0f291713b8f3bb5fe
+  REPO_BUCKET: ${{ inputs.bucket }}
+  TGZ_PREFIX: ${{ inputs.tgz_prefix }}
+  RPM_PREFIX: ${{ inputs.rpm_prefix }}
+  APT_PREFIX: ${{ inputs.apt_prefix }}
+  AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-west-2' }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # checkout goes BEFORE the restore: checkout cleans the workspace and would delete what was restored.
+      # Only repo-publisher is needed (this repo's own files are not used), checked out into ./repo-publisher.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: krakend/repo-publisher
+          ref: ${{ env.REPO_PUBLISHER_REF }}
+          ssh-key: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}
+          path: repo-publisher
+          persist-credentials: false
+      # Same key and same path block as the release's cache/save (github.ref is the caller's,
+      # this workflow runs with its context).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache-restore
+        with:
+          key: ${{ github.ref }}-artifacts
+          fail-on-cache-miss: true
+          path: |
+            *.tar.gz
+            *.asc
+            *.deb
+            *.rpm
+            checksums.txt
+      - name: Build apt-publisher image (repo-publisher)
+        run: docker build --target prod -t apt-publisher repo-publisher
+      # Checks the three patterns before publishing anything and leaves the files in the environment.
+      - name: Select files
+        env:
+          TGZ_GLOB: ${{ inputs.tgz_glob }}
+          RPM_GLOB: ${{ inputs.rpm_glob }}
+          DEB_GLOB: ${{ inputs.deb_glob }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # The cache is restored at the workspace root (relative paths from the path block).
+          # shellcheck disable=SC2206
+          tgzs=($TGZ_GLOB)
+          # Exactly two: one amd64 and one arm64, with the same version (field between the
+          # first and the second _ of krakend-ee_<version>_<arch>_generic-linux.tar.gz).
+          amd64=() arm64=()
+          for f in "${tgzs[@]}"; do
+            case "$f" in
+              *_amd64_generic-linux.tar.gz) amd64+=("$f") ;;
+              *_arm64_generic-linux.tar.gz) arm64+=("$f") ;;
+            esac
+          done
+          ok=0
+          if [ "${#tgzs[@]}" -eq 2 ] && [ "${#amd64[@]}" -eq 1 ] && [ "${#arm64[@]}" -eq 1 ]; then
+            va=${amd64[0]#*_}; va=${va%%_*}
+            vr=${arm64[0]#*_}; vr=${vr%%_*}
+            [ "$va" = "$vr" ] && ok=1
+          fi
+          [ "$ok" -eq 1 ] || { echo "expected one amd64 and one arm64 tarball of the same version, found: ${tgzs[*]}" >&2; exit 1; }
+          # shellcheck disable=SC2206
+          rpms=($RPM_GLOB)
+          [ "${#rpms[@]}" -eq 1 ] || { echo "expected exactly one .rpm matching '$RPM_GLOB' in the cache, got ${#rpms[@]}: ${rpms[*]}" >&2; exit 1; }
+          # shellcheck disable=SC2206
+          debs=($DEB_GLOB)
+          [ "${#debs[@]}" -eq 1 ] || { echo "expected exactly one .deb matching '$DEB_GLOB' in the cache, got ${#debs[@]}: ${debs[*]}" >&2; exit 1; }
+          {
+            echo "TGZ_AMD64=${amd64[0]}"
+            echo "TGZ_ARM64=${arm64[0]}"
+            echo "RPM_FILE=${rpms[0]}"
+            echo "DEB_FILE=${debs[0]}"
+          } >> "$GITHUB_ENV"
+      - name: Publish tgz (bin/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e TGZ_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher tgz publish "/src/$TGZ_AMD64" "/src/$TGZ_ARM64"
+      - name: Publish rpm (rpm/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e RPM_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher rpm publish "/src/$RPM_FILE"
+      - name: Publish apt (apt/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e APT_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher apt publish "/src/$DEB_FILE"

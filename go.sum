@@ -375,8 +375,8 @@ github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/leodido/go-urn v1.5.0 h1:pLqT2kq1zpHW/1D18QMjMpdtX7cekxqtJJjg5ANyWw0=
 github.com/leodido/go-urn v1.5.0/go.mod h1:9BORnCDhdPBJNDEX+w1bJisa8yOKYi116VeO96s4ifE=
-github.com/luraproject/lura/v3 v3.0.3-0.20261207151300-e3982ff7dc53 h1:HtUSFnvfioCOzWEGQPvyHfxeZGdi22u5WqaupsfOXHg=
-github.com/luraproject/lura/v3 v3.0.3-0.20261207151300-e3982ff7dc53/go.mod h1:ejY+PZ4cgEMI9en0IJiCkeT9HZ5CIoA5WgBiytfMPVE=
+github.com/luraproject/lura/v3 v3.0.3-0.20261207160000-af925300564d h1:JSxdP83TmLvTLct6l7YfICobeKyyg/1GQBlPGSv8QBs=
+github.com/luraproject/lura/v3 v3.0.3-0.20261207160000-af925300564d/go.mod h1:ejY+PZ4cgEMI9en0IJiCkeT9HZ5CIoA5WgBiytfMPVE=
 github.com/mattn/go-colorable v0.1.14 h1:9A9LHSqF/7dyVVX6g0U9cwm9pG3kP9gSzcuIPHPsaIE=
 github.com/mattn/go-colorable v0.1.14/go.mod h1:6LmQG8QLFO4G5z1gPvYEzlUgJ2wF+stgPZH1UqBm1s8=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=

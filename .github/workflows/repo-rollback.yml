@@ -27,14 +27,20 @@ permissions:
 env:
   # Keep in sync with REPO_PUBLISHER_REF in release-publish.yml.
   REPO_PUBLISHER_REF: e8de50906d6466380d13afd0f291713b8f3bb5fe
-  REPO_BUCKET: ${{ vars.REPO_BUCKET }}
-  APT_PREFIX: ${{ vars.APT_PREFIX || 'apt' }}
-  RPM_PREFIX: ${{ vars.RPM_PREFIX || 'rpm' }}
-  AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-west-2' }}
+  # Same fixed prefixes as release-publish.yml.
+  APT_PREFIX: apt
+  RPM_PREFIX: rpm
 
 jobs:
   rollback:
     runs-on: ubuntu-24.04
+    # Secrets from the repo-publish environment (restricted to master and the v* tags), like the publish.
+    environment: repo-publish
+    # At job level so they can also be variables of the repo-publish environment
+    # (environment variables only reach the jobs that reference the environment).
+    env:
+      REPO_BUCKET: ${{ vars.REPO_BUCKET }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-west-2' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

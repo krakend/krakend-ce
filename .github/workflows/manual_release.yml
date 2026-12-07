@@ -101,6 +101,9 @@ jobs:
   publish:
     name: Publish to the package repos (repo-publisher)
     needs: upload
+    # Same as release-publish.yml (it only reads); caps the GITHUB_TOKEN of the called workflow.
+    permissions:
+      contents: read
     uses: ./.github/workflows/release-publish.yml
     with:
       # Repo variable REPO_BUCKET (repo.krakend.io)

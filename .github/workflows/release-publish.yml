@@ -1,0 +1,165 @@
+# Based on repo-publisher's release-publish.example.yml, adapted for this repo:
+# - repo-publisher is checked out from krakend/repo-publisher at a fixed commit (REPO_PUBLISHER_REF) with a
+#   read-only deploy key, and built from that checkout (this repo's root Dockerfile is KrakenD's);
+# - the default region is us-west-2 (the bucket's).
+# Called from release.yml and manual_release.yml after the artifacts are uploaded to the GitHub release.
+# The manual rollback (apt or rpm) is in repo-rollback.yml. tgz has no rollback.
+#
+# Secrets come from the `repo-publish` environment (restricted to master and the v* tags), not from
+# the callers: PGP_SIGNING_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, REPO_PUBLISHER_DEPLOY_KEY and,
+# optionally, GPG_PASSPHRASE (the production key has no passphrase; if not set it arrives empty).
+# The bucket comes from the REPO_BUCKET variable. Prefixes are fixed here and in repo-rollback.yml.
+name: release-publish
+
+on:
+  workflow_call:
+
+# Only one publish/rollback at a time on the bucket (shared with repo-rollback); those in
+# progress are not cancelled.
+concurrency:
+  group: repo-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # repo-publisher commit to build (pinned for reproducible runs). Keep in sync with repo-rollback.yml.
+  REPO_PUBLISHER_REF: e8de50906d6466380d13afd0f291713b8f3bb5fe
+  TGZ_PREFIX: bin
+  RPM_PREFIX: rpm
+  APT_PREFIX: apt
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: repo-publish
+    # At job level so they can also be variables of the repo-publish environment
+    # (environment variables only reach the jobs that reference the environment).
+    env:
+      REPO_BUCKET: ${{ vars.REPO_BUCKET }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-west-2' }}
+    timeout-minutes: 30
+    steps:
+      # checkout goes BEFORE the restore: checkout cleans the workspace and would delete what was restored.
+      # Only the Makefile of this repo is needed (its VERSION is the one the packages are built with),
+      # at the caller's commit (github.sha, the one the release built), checked out into ./src.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          sparse-checkout: Makefile
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # repo-publisher, checked out into ./repo-publisher.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: krakend/repo-publisher
+          ref: ${{ env.REPO_PUBLISHER_REF }}
+          ssh-key: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}
+          path: repo-publisher
+          persist-credentials: false
+      # Same key and same path block as the release's cache/save (github.ref is the caller's,
+      # this workflow runs with its context).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache-restore
+        with:
+          key: ${{ github.ref }}-artifacts
+          fail-on-cache-miss: true
+          path: |
+            *.tar.gz
+            *.asc
+            *.deb
+            *.rpm
+            checksums.txt
+      - name: Build apt-publisher image (repo-publisher)
+        run: docker build --target prod -t apt-publisher repo-publisher
+      # Checks the three patterns and that the files are the Makefile's VERSION before publishing
+      # anything (the cache key is per ref: a manual release from a branch can restore an older build),
+      # and leaves the files in the environment.
+      - name: Select files
+        env:
+          # krakend-ce package names
+          TGZ_GLOB: "krakend_*_generic-linux.tar.gz"
+          RPM_GLOB: "krakend-[0-9]*.x86_64.rpm"
+          DEB_GLOB: "krakend_*_amd64.deb"
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          # The cache is restored at the workspace root (relative paths from the path block).
+          # shellcheck disable=SC2206
+          tgzs=($TGZ_GLOB)
+          # Exactly two: one amd64 and one arm64, with the same version (field between the
+          # first and the second _ of krakend_<version>_<arch>_generic-linux.tar.gz).
+          amd64=() arm64=()
+          for f in "${tgzs[@]}"; do
+            case "$f" in
+              *_amd64_generic-linux.tar.gz) amd64+=("$f") ;;
+              *_arm64_generic-linux.tar.gz) arm64+=("$f") ;;
+            esac
+          done
+          ok=0
+          if [ "${#tgzs[@]}" -eq 2 ] && [ "${#amd64[@]}" -eq 1 ] && [ "${#arm64[@]}" -eq 1 ]; then
+            va=${amd64[0]#*_}; va=${va%%_*}
+            vr=${arm64[0]#*_}; vr=${vr%%_*}
+            [ "$va" = "$vr" ] && ok=1
+          fi
+          [ "$ok" -eq 1 ] || { echo "expected one amd64 and one arm64 tarball of the same version, found: ${tgzs[*]}" >&2; exit 1; }
+          # shellcheck disable=SC2206
+          rpms=($RPM_GLOB)
+          [ "${#rpms[@]}" -eq 1 ] || { echo "expected exactly one .rpm matching '$RPM_GLOB' in the cache, got ${#rpms[@]}: ${rpms[*]}" >&2; exit 1; }
+          # shellcheck disable=SC2206
+          debs=($DEB_GLOB)
+          [ "${#debs[@]}" -eq 1 ] || { echo "expected exactly one .deb matching '$DEB_GLOB' in the cache, got ${#debs[@]}: ${debs[*]}" >&2; exit 1; }
+          # Same version as the Makefile's VERSION (krakend_3.0.6_..., krakend-3.0.6-0..., krakend_3.0.6-0_...).
+          VERSION=$(sed -n 's/^VERSION[[:space:]]*:=[[:space:]]*\([^[:space:]]*\).*/\1/p' src/Makefile)
+          [ -n "$VERSION" ] && [ "$(wc -l <<<"$VERSION")" -eq 1 ] || { echo "cannot read VERSION from the Makefile: '$VERSION'" >&2; exit 1; }
+          [ "$va" = "$VERSION" ] || { echo "tarballs are $va, expected $VERSION" >&2; exit 1; }
+          [[ "${rpms[0]}" == *"-$VERSION-"* && "${debs[0]}" == *"_$VERSION-"* ]] || { echo "rpm/deb are not $VERSION: ${rpms[0]} ${debs[0]}" >&2; exit 1; }
+          {
+            echo "TGZ_AMD64=${amd64[0]}"
+            echo "TGZ_ARM64=${arm64[0]}"
+            echo "RPM_FILE=${rpms[0]}"
+            echo "DEB_FILE=${debs[0]}"
+          } >> "$GITHUB_ENV"
+      - name: Publish tgz (bin/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e TGZ_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher tgz publish "/src/$TGZ_AMD64" "/src/$TGZ_ARM64"
+      - name: Publish rpm (rpm/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e RPM_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher rpm publish "/src/$RPM_FILE"
+      - name: Publish apt (apt/)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e APT_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher apt publish "/src/$DEB_FILE"

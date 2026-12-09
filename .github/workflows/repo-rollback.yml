@@ -1,0 +1,70 @@
+# Based on repo-publisher's repo-rollback.example.yml, adapted for this repo (same changes as
+# release-publish.yml: repo-publisher checked out at REPO_PUBLISHER_REF with a deploy key, region us-west-2).
+# Manual rollback of the apt or rpm repo (input `repo`): undoes the last publish (returns to the state
+# saved in <REPO_STATE_PREFIX>/<prefix>/previous/). It is separate from the publish on purpose: it can
+# only be launched by hand, never from another workflow. tgz has no rollback.
+name: repo-rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Repo whose last publish is to be undone
+        type: choice
+        options:
+          - apt
+          - rpm
+        required: true
+
+# Same group as release-publish: a rollback cannot overlap with a publish.
+concurrency:
+  group: repo-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with REPO_PUBLISHER_REF in release-publish.yml.
+  REPO_PUBLISHER_REF: e8de50906d6466380d13afd0f291713b8f3bb5fe
+  # Same fixed prefixes as release-publish.yml.
+  APT_PREFIX: apt
+  RPM_PREFIX: rpm
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    # Secrets from the repo-publish environment (restricted to master and the v* tags), like the publish.
+    environment: repo-publish
+    # At job level so they can also be variables of the repo-publish environment
+    # (environment variables only reach the jobs that reference the environment).
+    env:
+      REPO_BUCKET: ${{ vars.REPO_BUCKET }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION || 'us-west-2' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: krakend/repo-publisher
+          ref: ${{ env.REPO_PUBLISHER_REF }}
+          ssh-key: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}
+          path: repo-publisher
+          persist-credentials: false
+      - name: Build apt-publisher image (repo-publisher)
+        run: docker build --target prod -t apt-publisher repo-publisher
+      - name: Rollback
+        env:
+          REPO: ${{ inputs.repo }}
+          GPG_PRIVATE_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+          # Optional: the production key has no passphrase; without the secret it arrives empty (harmless).
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -e REPO_BUCKET -e APT_PREFIX -e RPM_PREFIX \
+            -e GPG_PRIVATE_KEY -e GPG_PASSPHRASE \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+            -v "$PWD":/src:ro -w /src \
+            apt-publisher repo-publisher "$REPO" rollback

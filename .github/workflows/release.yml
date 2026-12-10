@@ -159,7 +159,11 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/release-publish.yml
-    # The secrets are those of the repo-publish environment, but a called workflow only gets the secrets
-    # its caller passes, environment ones included: without inherit they arrive empty. The caller job is
-    # not in the environment, so it cannot map them one by one.
-    secrets: inherit
+    # Passed by name: they only exist in the repo-publish environment, and the called job (which sets it)
+    # gets their environment values.
+    secrets:
+      PGP_SIGNING_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      REPO_PUBLISHER_DEPLOY_KEY: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}

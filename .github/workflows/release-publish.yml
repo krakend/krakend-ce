@@ -7,13 +7,25 @@
 #
 # Secrets come from the `repo-publish` environment (restricted to master and the v* tags):
 # PGP_SIGNING_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, REPO_PUBLISHER_DEPLOY_KEY and, optionally,
-# GPG_PASSPHRASE (the production key has no passphrase; if not set it arrives empty). The callers must use
-# `secrets: inherit`: without it a called workflow gets no secrets, environment ones included.
+# GPG_PASSPHRASE (if not set it arrives empty). The callers must pass
+# them (by name, as declared below): a called workflow gets the secrets its caller doesn't pass as empty
+# strings, environment ones included.
 # The bucket comes from the REPO_BUCKET variable. Prefixes are fixed here and in repo-rollback.yml.
 name: release-publish
 
 on:
   workflow_call:
+    secrets:
+      PGP_SIGNING_KEY:
+        required: true
+      GPG_PASSPHRASE:
+        required: false
+      AWS_ACCESS_KEY_ID:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      REPO_PUBLISHER_DEPLOY_KEY:
+        required: true
 
 # Only one publish/rollback at a time on the bucket (shared with repo-rollback); those in
 # progress are not cancelled.

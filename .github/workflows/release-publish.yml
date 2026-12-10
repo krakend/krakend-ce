@@ -5,9 +5,10 @@
 # Called from release.yml and manual_release.yml after the artifacts are uploaded to the GitHub release.
 # The manual rollback (apt or rpm) is in repo-rollback.yml. tgz has no rollback.
 #
-# Secrets come from the `repo-publish` environment (restricted to master and the v* tags), not from
-# the callers: PGP_SIGNING_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, REPO_PUBLISHER_DEPLOY_KEY and,
-# optionally, GPG_PASSPHRASE (the production key has no passphrase; if not set it arrives empty).
+# Secrets come from the `repo-publish` environment (restricted to master and the v* tags):
+# PGP_SIGNING_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, REPO_PUBLISHER_DEPLOY_KEY and, optionally,
+# GPG_PASSPHRASE (the production key has no passphrase; if not set it arrives empty). The callers must use
+# `secrets: inherit`: without it a called workflow gets no secrets, environment ones included.
 # The bucket comes from the REPO_BUCKET variable. Prefixes are fixed here and in repo-rollback.yml.
 name: release-publish
 

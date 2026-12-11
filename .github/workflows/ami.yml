@@ -1,0 +1,152 @@
+# Builds the two KrakenD CE machine images (AWS AMI and Azure managed image) with the central action
+# krakend/ami-builder, which is private: each job checks it out at AMI_BUILDER_REF with a read-only
+# deploy key and runs it as a local action. Called from release.yml once the packages are published to
+# repo.krakend.io (the action waits until the new version is visible there), and manually with
+# workflow_dispatch to rebuild a version or to test the Azure image on Debian 13.
+#
+# Secrets come from the `ami-build` environment: AMI_BUILDER_DEPLOY_KEY, AMI_AWS_ACCESS_KEY_ID,
+# AMI_AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID. The callers must pass them (by name, as declared below): a called workflow gets
+# the secrets its caller doesn't pass as empty strings, environment ones included.
+# The `prepare` job fails before spending anything in the cloud if the version is malformed or the
+# release tag is not the Makefile's VERSION.
+name: ami
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Version without the leading v. Empty: the Makefile's VERSION"
+        type: string
+        required: false
+        default: ''
+      debian-version:
+        description: "Debian base of the Azure image"
+        type: string
+        required: false
+        default: ''
+    secrets:
+      AMI_BUILDER_DEPLOY_KEY:
+        required: true
+      AMI_AWS_ACCESS_KEY_ID:
+        required: true
+      AMI_AWS_SECRET_ACCESS_KEY:
+        required: true
+      AZURE_CLIENT_ID:
+        required: true
+      AZURE_CLIENT_SECRET:
+        required: true
+      AZURE_TENANT_ID:
+        required: true
+      AZURE_SUBSCRIPTION_ID:
+        required: true
+    outputs:
+      aws-ami-id:
+        description: "Id of the AMI built in us-east-1"
+        value: ${{ jobs.ami-aws.outputs.ami-id }}
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the leading v, e.g. 3.0.7 (must be published in repo.krakend.io)"
+        type: string
+        required: true
+      debian-version:
+        description: "Debian base of the Azure image"
+        type: choice
+        options:
+          - '12'
+          - '13'
+        default: '12'
+
+permissions:
+  contents: read
+
+env:
+  # ami-builder commit to use (pinned for reproducible runs, as repo-publisher in release-publish.yml).
+  AMI_BUILDER_REF: 66df3771390c95a5d36f2f66678c2121dd31b0a6
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # Only the Makefile (its VERSION is the one the packages are built with).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: Makefile
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resolve the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          VERSION=$INPUT_VERSION
+          if [ -z "$VERSION" ]; then
+            VERSION=$(sed -n 's/^VERSION[[:space:]]*:=[[:space:]]*\([^[:space:]]*\).*/\1/p' Makefile)
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::invalid version '$VERSION', expected X.Y.Z"; exit 1; }
+          if [ "$EVENT_NAME" = "release" ] && [ "$TAG_NAME" != "v$VERSION" ]; then
+            echo "::error::release tag '$TAG_NAME' does not match the Makefile VERSION 'v$VERSION'"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  ami-aws:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    environment: ami-build
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    # The AMI id also shows up as a notice and in the job summary of the run.
+    outputs:
+      ami-id: ${{ steps.ami.outputs.image-id }}
+    steps:
+      # ami-builder is private: checked out with a read-only deploy key, then run as a local action.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: krakend/ami-builder
+          ref: ${{ env.AMI_BUILDER_REF }}
+          ssh-key: ${{ secrets.AMI_BUILDER_DEPLOY_KEY }}
+          path: ami-builder
+          persist-credentials: false
+      - id: ami
+        uses: ./ami-builder
+        with:
+          target: ce-aws
+          version: ${{ needs.prepare.outputs.version }}
+          aws-access-key-id: ${{ secrets.AMI_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AMI_AWS_SECRET_ACCESS_KEY }}
+
+  ami-azure:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    environment: ami-build
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      # ami-builder is private: checked out with a read-only deploy key, then run as a local action.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: krakend/ami-builder
+          ref: ${{ env.AMI_BUILDER_REF }}
+          ssh-key: ${{ secrets.AMI_BUILDER_DEPLOY_KEY }}
+          path: ami-builder
+          persist-credentials: false
+      - uses: ./ami-builder
+        with:
+          target: ce-azure
+          version: ${{ needs.prepare.outputs.version }}
+          debian-version: ${{ inputs.debian-version }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}

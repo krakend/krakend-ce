@@ -3,6 +3,8 @@
 # deploy key and runs it as a local action. Called from release.yml once the packages are published to
 # repo.krakend.io (the action waits until the new version is visible there), and manually with
 # workflow_dispatch to rebuild a version or to test the Azure image on Debian 13.
+# The publish-to-marketplace input (true from release.yml, false by default on manual runs) submits the
+# AWS AMI as a new version of the AWS Marketplace product instead of building a test AMI only.
 #
 # Secrets come from the `ami-build` environment: AMI_BUILDER_DEPLOY_KEY, AMI_AWS_ACCESS_KEY_ID,
 # AMI_AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID and
@@ -25,6 +27,11 @@ on:
         type: string
         required: false
         default: ''
+      publish-to-marketplace:
+        description: "Submit the AMI as a new version of the AWS Marketplace product (fails if the version exists). False: a test AMI only"
+        type: boolean
+        required: false
+        default: true
     secrets:
       AMI_BUILDER_DEPLOY_KEY:
         required: true
@@ -57,6 +64,10 @@ on:
           - '12'
           - '13'
         default: '12'
+      publish-to-marketplace:
+        description: "Submit the AMI as a new version of the AWS Marketplace product (fails if the version exists). Unchecked: a test AMI only"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -122,6 +133,7 @@ jobs:
         with:
           target: ce-aws
           version: ${{ needs.prepare.outputs.version }}
+          publish-to-marketplace: ${{ inputs.publish-to-marketplace }}
           aws-access-key-id: ${{ secrets.AMI_AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AMI_AWS_SECRET_ACCESS_KEY }}
 

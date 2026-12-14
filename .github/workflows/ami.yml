@@ -1,4 +1,4 @@
-# Builds the two KrakenD CE machine images (AWS AMI and Azure managed image) with the central action
+# Builds the two KrakenD CE machine images (AWS AMI and Azure managed image or gallery image version) with the central action
 # krakend/ami-builder, which is private: each job checks it out at AMI_BUILDER_REF with a read-only
 # deploy key and runs it as a local action. Called from release.yml once the packages are published to
 # repo.krakend.io (the action waits until the new version is visible there), and manually with

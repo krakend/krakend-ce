@@ -4,7 +4,9 @@
 # repo.krakend.io (the action waits until the new version is visible there), and manually with
 # workflow_dispatch to rebuild a version or to test the Azure image on Debian 13.
 # The publish-to-marketplace input (true from release.yml, false by default on manual runs) submits the
-# AWS AMI as a new version of the AWS Marketplace product instead of building a test AMI only.
+# AWS AMI as a new version of the AWS Marketplace product instead of building a test AMI only. The
+# publish-to-gallery input (true from release.yml, false by default on manual runs) publishes the Azure
+# image to the Compute Gallery marketplace_images/KrakenD-CE instead of building a throwaway managed image.
 #
 # Secrets come from the `ami-build` environment: AMI_BUILDER_DEPLOY_KEY, AMI_AWS_ACCESS_KEY_ID,
 # AMI_AWS_SECRET_ACCESS_KEY, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID and
@@ -29,6 +31,11 @@ on:
         default: ''
       publish-to-marketplace:
         description: "Submit the AMI as a new version of the AWS Marketplace product (fails if the version exists). False: a test AMI only"
+        type: boolean
+        required: false
+        default: true
+      publish-to-gallery:
+        description: "Publish the Azure image to the Compute Gallery marketplace_images/KrakenD-CE (fails if the version exists). False: a throwaway managed image"
         type: boolean
         required: false
         default: true
@@ -66,6 +73,10 @@ on:
         default: '12'
       publish-to-marketplace:
         description: "Submit the AMI as a new version of the AWS Marketplace product (fails if the version exists). Unchecked: a test AMI only"
+        type: boolean
+        default: false
+      publish-to-gallery:
+        description: "Publish the Azure image to the Compute Gallery marketplace_images/KrakenD-CE (fails if the version exists). Unchecked: a throwaway managed image"
         type: boolean
         default: false
 
@@ -141,7 +152,12 @@ jobs:
     needs: prepare
     runs-on: ubuntu-24.04
     environment: ami-build
-    timeout-minutes: 90
+    # Gallery replication adds time, and a killed job can leave Packer's temporary resource group behind.
+    timeout-minutes: 120
+    # One publish per version at a time: a second run waits instead of racing the gallery version check.
+    concurrency:
+      group: ami-ce-azure-${{ needs.prepare.outputs.version }}
+      cancel-in-progress: false
     permissions:
       contents: read
     steps:
@@ -158,6 +174,7 @@ jobs:
           target: ce-azure
           version: ${{ needs.prepare.outputs.version }}
           debian-version: ${{ inputs.debian-version }}
+          publish-to-gallery: ${{ inputs.publish-to-gallery }}
           azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
           azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}

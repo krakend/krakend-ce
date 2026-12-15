@@ -98,3 +98,18 @@ jobs:
         run: |
           TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq .tag_name)
           gh release upload "$TAG" *.tar.gz *.asc *.deb *.rpm checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
+  publish:
+    name: Publish to the package repos (repo-publisher)
+    needs: upload
+    # Same as release-publish.yml (it only reads); caps the GITHUB_TOKEN of the called workflow.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-publish.yml
+    # Passed by name: they only exist in the repo-publish environment, and the called job (which sets it)
+    # gets their environment values.
+    secrets:
+      PGP_SIGNING_KEY: ${{ secrets.PGP_SIGNING_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      REPO_PUBLISHER_DEPLOY_KEY: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}

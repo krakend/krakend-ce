@@ -85,7 +85,7 @@ permissions:
 
 env:
   # ami-builder commit to use (pinned for reproducible runs, as repo-publisher in release-publish.yml).
-  AMI_BUILDER_REF: 78655226e8b4ab07b4c43d93cf4a9831fcce0725
+  AMI_BUILDER_REF: 263f882d6703494c6727fc0989476c69788c9905
 
 jobs:
   prepare:

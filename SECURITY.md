@@ -1,31 +1,31 @@
 # Security Policy
-KrakenD Community Edition only fixes the latest version of the software, and does not patch prior versions.
 
-## Reporting a Vulnerability
+KrakenD only fixes the latest version of the software, and does not patch prior versions.
 
-If you are an existing KrakenD customer or partner, please submit a support ticket or contact KrakenD through any Enterprise channels explaining your findings.
+## Reporting a vulnerability
 
-If you are not a customer, please email security@krakend.io with your discovery.
+If you are a KrakenD customer or partner, submit a support ticket or contact KrakenD through any Enterprise channel with your findings.
 
-As soon as we read and understand your finding we will provide an answer with next steps and possible timelines.
+Otherwise, email security@krakend.io with:
 
-We want to thank you in advance for the time you have spent to follow this issue, as it helps all open source users. We develop our software in the open with the help of a global community of developers and contributors with whom we share a common understanding and trust in the free exchange of knowledge.
+- A short description of the vulnerability: what it is and how it is exploited.
+- The affected products.
+- The steps to reproduce it, or the affected component.
+- The impact you suspect.
 
-KrakenD’s policy is to credit and reward all researchers provided they follow responsible disclosure practices:
+We only review reports that you have verified by hand against the latest version of KrakenD. We do not answer the raw output of scanners or AI tools, or reports about a dependency without an attack path that reaches it through KrakenD.
 
-    They do not publish the vulnerability prior to KrakenD releasing a fix for it.
-    They do not divulge exact details of the issue, for example, through exploits or proof-of-concept code.
-    KrakenD does not credit employees of KrakenD for vulnerabilities they have found.
+**IMPORTANT:** without actionable technical information we cannot reproduce the issue, so we will not answer or acknowledge the report.
 
-Current rewards could include (but are not limited to):
+As a CVE Numbering Authority (CNA), KrakenD assigns CVE IDs for confirmed vulnerabilities. We do not publish the CVE ID until a fix is available.
 
-    Public acknowledgement in release notes when a fix for reported security bug is issued
-    Addition to the KrakenD Contributors Github organization
-    Opportunity to meet with our technical staff
-    KrakenD swag
+## Credits
 
-KrakenD DOES NOT provide cash awards for discovered vulnerabilities at this time.
+KrakenD does not run a bug bounty program and does not reward reported vulnerabilities in any form: no cash, no swag and no other compensation. We do not answer reports that ask for a payment or a reward.
 
-Thank you
+We credit researchers who follow responsible disclosure, by full name or alias, in the CVE record of the vulnerability they reported. Responsible disclosure means that you:
 
+- Do not publish the vulnerability before KrakenD releases a fix.
+- Do not publish exploits or proof-of-concept code.
 
+KrakenD does not credit its own employees.

@@ -7,33 +7,33 @@ require (
 	github.com/go-contrib/uuid v1.2.0
 	github.com/krakend/bloomfilter/v3 v3.1.0
 	github.com/krakend/krakend-amqp/v3 v3.0.0
-	github.com/krakend/krakend-audit/v2 v2.0.0
+	github.com/krakend/krakend-audit/v2 v2.0.1
 	github.com/krakend/krakend-botdetector/v3 v3.0.0
 	github.com/krakend/krakend-cel/v3 v3.0.1
 	github.com/krakend/krakend-circuitbreaker/v4 v4.0.0
-	github.com/krakend/krakend-cobra/v3 v3.0.0
+	github.com/krakend/krakend-cobra/v3 v3.0.1
 	github.com/krakend/krakend-cors/v3 v3.0.0
 	github.com/krakend/krakend-flexibleconfig/v3 v3.0.0
 	github.com/krakend/krakend-gelf/v3 v3.0.0
 	github.com/krakend/krakend-gologging/v3 v3.0.0
-	github.com/krakend/krakend-httpcache/v3 v3.0.1
+	github.com/krakend/krakend-httpcache/v3 v3.0.2
 	github.com/krakend/krakend-httpsecure/v3 v3.0.0
-	github.com/krakend/krakend-jose/v3 v3.1.1
+	github.com/krakend/krakend-jose/v3 v3.2.0
 	github.com/krakend/krakend-jsonschema/v3 v3.0.0
 	github.com/krakend/krakend-koanf/v2 v2.0.0
 	github.com/krakend/krakend-lambda/v4 v4.0.0
-	github.com/krakend/krakend-logstash/v3 v3.0.0
+	github.com/krakend/krakend-logstash/v3 v3.0.1
 	github.com/krakend/krakend-lua/v3 v3.0.0
 	github.com/krakend/krakend-martian/v3 v3.0.0
 	github.com/krakend/krakend-metrics/v3 v3.0.0
 	github.com/krakend/krakend-oauth2-clientcredentials/v3 v3.0.0
-	github.com/krakend/krakend-otel/v2 v2.0.1
+	github.com/krakend/krakend-otel/v2 v2.0.2
 	github.com/krakend/krakend-pubsub/v3 v3.0.0
 	github.com/krakend/krakend-ratelimit/v4 v4.0.0
 	github.com/krakend/krakend-rss/v3 v3.0.0
 	github.com/krakend/krakend-usage/v2 v2.1.0
 	github.com/krakend/krakend-xml/v3 v3.0.0
-	github.com/luraproject/lura/v3 v3.0.1
+	github.com/luraproject/lura/v3 v3.0.4
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/sync v0.25.0
 )
@@ -151,11 +151,11 @@ require (
 	github.com/knadh/koanf/providers/env v1.1.0 // indirect
 	github.com/knadh/koanf/providers/file v1.2.0 // indirect
 	github.com/knadh/koanf/v2 v2.3.6 // indirect
-	github.com/krakend/binder v0.0.0-20250826131726-e91a8a754ef8 // indirect
+	github.com/krakend/binder v0.0.0-20261201103910-c9076604d6be // indirect
 	github.com/krakend/dotnotation v0.2.0 // indirect
 	github.com/krakend/flatmap v1.2.0 // indirect
-	github.com/krakend/go-auth0/v2 v2.0.5 // indirect
-	github.com/krakend/httpcache v1.1.1 // indirect
+	github.com/krakend/go-auth0/v2 v2.1.2 // indirect
+	github.com/krakend/httpcache v1.2.0 // indirect
 	github.com/krakend/lru v1.0.0 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
 	github.com/leodido/go-urn v1.5.0 // indirect

@@ -167,3 +167,20 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       REPO_PUBLISHER_DEPLOY_KEY: ${{ secrets.REPO_PUBLISHER_DEPLOY_KEY }}
+  ami:
+    name: Build the AWS and Azure images (ami-builder)
+    needs: publish
+    # Same as ami.yml (it only reads); caps the GITHUB_TOKEN of the called workflow.
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ami.yml
+    # Passed by name: they only exist in the ami-build environment, and the called jobs (which set it)
+    # get their environment values.
+    secrets:
+      AMI_BUILDER_DEPLOY_KEY: ${{ secrets.AMI_BUILDER_DEPLOY_KEY }}
+      AMI_AWS_ACCESS_KEY_ID: ${{ secrets.AMI_AWS_ACCESS_KEY_ID }}
+      AMI_AWS_SECRET_ACCESS_KEY: ${{ secrets.AMI_AWS_SECRET_ACCESS_KEY }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
